@@ -11,9 +11,16 @@ export let io: Server;
 
 export const setupSocket = (socketIo: Server) => {
   io = socketIo;
+  if (redis) {
   const pubClient = redis.duplicate();
   const subClient = redis.duplicate();
+
   io.adapter(createAdapter(pubClient, subClient));
+
+  console.log('Socket.IO Redis adapter enabled');
+} else {
+  console.log('Socket.IO running without Redis');
+}
 
   io.use((socket, next) => {
     // Auth checked in specific namespaces if needed
