@@ -1,20 +1,13 @@
 import Redis from 'ioredis';
 import { logger } from './logger';
 
-export let redis: Redis | null = null;
+const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
+const isLocal = redisUrl.includes('localhost') || redisUrl.includes('127.0.0.1');
 
-if (process.env.REDIS_URL) {
-  redis = new Redis(process.env.REDIS_URL, {
-    maxRetriesPerRequest: null,
-  });
+export const redis = new Redis(redisUrl, {
+  maxRetriesPerRequest: null,
+  ...(isLocal ? {} : { tls: { rejectUnauthorized: false } })
+});
 
-  redis.on('connect', () => {
-    logger.info('Redis Connected');
-  });
-
-  redis.on('error', (err) => {
-    logger.error('Redis Error', err);
-  });
-} else {
-  logger.warn('REDIS_URL not configured. Redis disabled.');
-}
+redis.on('error', (err) => logger.error('Redis Client Error', err));
+redis.on('connect', () => logger.info('Redis Client Connected'));
