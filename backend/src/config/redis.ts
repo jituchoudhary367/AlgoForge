@@ -8,6 +8,9 @@ export const redis = new Redis(redisUrl, {
   maxRetriesPerRequest: null,
   ...(isLocal ? {} : { tls: { rejectUnauthorized: false } })
 });
-
-redis.on('error', (err) => logger.error('Redis Client Error', err));
-redis.on('connect', () => logger.info('Redis Client Connected'));
+try {
+  redis.on('connect', () => logger.info('Redis Connected'));
+  redis.on('error', (err) => logger.error('Redis Error', err));
+} catch (err) {
+  logger.warn('Redis unavailable');
+}
