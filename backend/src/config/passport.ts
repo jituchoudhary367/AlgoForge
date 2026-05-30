@@ -47,21 +47,30 @@ const handleOAuth = async (provider: string, profile: any, done: any) => {
     done(error);
   }
 };
+passport.use(
+  new GoogleStrategy(
+    {
+      clientID: process.env.GOOGLE_CLIENT_ID!,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+      callbackURL: `${process.env.BACKEND_URL}/api/auth/google/callback`
+    },
+    (accessToken, refreshToken, profile, done) => {
+      handleOAuth('google', profile, done);
+    }
+  )
+);
 
-passport.use(new GoogleStrategy({
-  clientID: process.env.GOOGLE_CLIENT_ID || 'dummy',
-  clientSecret: process.env.GOOGLE_CLIENT_SECRET || 'dummy',
-  callbackURL: '/api/auth/google/callback'
-}, (accessToken, refreshToken, profile, done) => {
-  handleOAuth('google', profile, done);
-}));
-
-passport.use(new GitHubStrategy({
-  clientID: process.env.GITHUB_CLIENT_ID || 'dummy',
-  clientSecret: process.env.GITHUB_CLIENT_SECRET || 'dummy',
-  callbackURL: '/api/auth/github/callback'
-}, (accessToken: string, refreshToken: string, profile: any, done: any) => {
-  handleOAuth('github', profile, done);
-}));
+passport.use(
+  new GitHubStrategy(
+    {
+      clientID: process.env.GITHUB_CLIENT_ID!,
+      clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+      callbackURL: `${process.env.BACKEND_URL}/api/auth/github/callback`
+    },
+    (accessToken: string, refreshToken: string, profile: any, done: any) => {
+      handleOAuth('github', profile, done);
+    }
+  )
+);
 
 export default passport;

@@ -16,3 +16,5 @@ frontend/dist/
 frontend/node_modules/
 frontend/.env
 frontend/.env.local
+
+.vscode/mcp.json
