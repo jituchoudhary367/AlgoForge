@@ -1,0 +1,18 @@
+node_modules/
+dist/
+.env
+.env.local
+.DS_Store
+*.log
+
+# Backend
+backend/dist/
+backend/python/venv/
+backend/.env
+backend/*.log
+
+# Frontend
+frontend/dist/
+frontend/node_modules/
+frontend/.env
+frontend/.env.local

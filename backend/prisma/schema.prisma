@@ -1,0 +1,498 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String    @id @default(uuid())
+  email               String    @unique
+  emailVerified       Boolean   @default(false)
+  emailVerifiedAt     DateTime?
+  passwordHash        String?
+  name                String
+  username            String    @unique
+  avatarUrl           String?
+  bio                 String?
+  skills              String[]
+  role                String    @default("user")
+  isActive            Boolean   @default(true)
+  isBanned            Boolean   @default(false)
+  banReason           String?
+  onboardingComplete  Boolean   @default(false)
+  mlLevel             String?
+  domainsOfInterest   String[]
+  githubUrl           String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  oauthAccounts       OAuthAccount[]
+  emailTokens         EmailToken[]
+  sessions            Session[]
+  projects            Project[]
+  collaborations      ProjectCollaborator[]
+  experiments         Experiment[]
+  notes               Note[]
+  comments            Comment[]
+  notifications       Notification[]
+  activityLogs        ActivityLog[]
+  upvotes             Upvote[]
+  bookmarks           Bookmark[]
+  forks               Fork[]
+  pendingChanges      PendingChange[]  @relation("ProposedBy")
+  reviewedChanges     PendingChange[]  @relation("ReviewedBy")
+  learningProgress    LearningProgress[]
+  roadmapProgress     UserRoadmapProgress[]
+  userLearningProgress UserLearningProgress[]
+  contentPermissions  ContentPermission[] @relation("UserPermissions")
+  grantedPermissions  ContentPermission[] @relation("GrantedBy")
+}
+
+model OAuthAccount {
+  id             String   @id @default(uuid())
+  userId         String
+  provider       String
+  providerUserId String
+  accessToken    String?
+  refreshToken   String?
+  expiresAt      DateTime?
+  profileData    Json?
+  createdAt      DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([provider, providerUserId])
+}
+
+model EmailToken {
+  id        String    @id @default(uuid())
+  userId    String
+  token     String    @unique
+  type      String
+  expiresAt DateTime
+  usedAt    DateTime?
+  metadata  Json?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Session {
+  id                 String    @id @default(uuid())
+  userId             String
+  tokenHash          String    @unique
+  refreshTokenHash   String?   @unique
+  ipAddress          String?
+  userAgent          String?
+  expiresAt          DateTime
+  refreshExpiresAt   DateTime?
+  revokedAt          DateTime?
+  createdAt          DateTime  @default(now())
+  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Project {
+  id            String    @id @default(uuid())
+  userId        String
+  title         String
+  slug          String    @unique
+  description   String?
+  category      String
+  difficulty    String
+  template      String    @default("beginner")
+  visibility    String    @default("private")
+  isCommunity   Boolean   @default(false)
+  tags          String[]
+  forkOf        String?
+  forkCount     Int       @default(0)
+  upvoteCount   Int       @default(0)
+  viewCount     Int       @default(0)
+  isFeatured    Boolean   @default(false)
+  status        String    @default("active")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sections      ProjectSection[]
+  collaborators ProjectCollaborator[]
+  experiments   Experiment[]
+  codeFiles     CodeFile[]
+  visualizations Visualization[]
+  notes         Note[]
+  comments      Comment[]
+  upvotes       Upvote[]
+  bookmarks     Bookmark[]
+  forksGiven    Fork[]    @relation("OriginalProject")
+  forksReceived Fork[]    @relation("ForkedProject")
+  pendingChanges PendingChange[]
+  activityLogs  ActivityLog[]
+}
+
+model ProjectSection {
+  id         String   @id @default(uuid())
+  projectId  String
+  type       String
+  content    Json     @default("{}")
+  isLocked   Boolean  @default(false)
+  version    Int      @default(1)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  versions   SectionVersion[]
+  pendingChanges PendingChange[]
+  @@unique([projectId, type])
+}
+
+model SectionVersion {
+  id            String   @id @default(uuid())
+  sectionId     String
+  projectId     String
+  versionNumber Int
+  content       Json
+  message       String?
+  createdBy     String?
+  createdAt     DateTime @default(now())
+  section       ProjectSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+}
+
+model Experiment {
+  id             String    @id @default(uuid())
+  projectId      String
+  userId         String
+  name           String
+  description    String?
+  hyperparams    Json      @default("{}")
+  metrics        Json      @default("{}")
+  status         String    @default("pending")
+  executionType  String?
+  notebookUrl    String?
+  scriptPath     String?
+  outputLog      String?
+  errorLog       String?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  project        Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user           User      @relation(fields: [userId], references: [id])
+  visualizations Visualization[]
+}
+
+model CodeFile {
+  id           String   @id @default(uuid())
+  projectId    String
+  filename     String
+  language     String   @default("python")
+  content      String   @default("")
+  storagePath  String?
+  isEntryPoint Boolean  @default(false)
+  version      Int      @default(1)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  project      Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model Visualization {
+  id           String    @id @default(uuid())
+  projectId    String
+  experimentId String?
+  title        String?
+  type         String?
+  data         Json
+  config       Json      @default("{}")
+  isPinned     Boolean   @default(false)
+  createdAt    DateTime  @default(now())
+  project      Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  experiment   Experiment? @relation(fields: [experimentId], references: [id])
+}
+
+model Note {
+  id          String   @id @default(uuid())
+  projectId   String
+  userId      String
+  type        String   @default("concept")
+  title       String?
+  content     Json?
+  linkedItems Json     @default("[]")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id])
+}
+
+model ProjectCollaborator {
+  id          String    @id @default(uuid())
+  projectId   String
+  userId      String?
+  role        String
+  invitedBy   String?
+  status      String    @default("pending")
+  inviteToken String?   @unique
+  inviteEmail String?
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user        User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([projectId, userId])
+}
+
+model PendingChange {
+  id               String    @id @default(uuid())
+  projectId        String
+  sectionId        String?
+  proposedById     String
+  changeType       String
+  originalContent  Json?
+  proposedContent  Json
+  diff             Json?
+  status           String    @default("pending")
+  reviewedById     String?
+  reviewNote       String?
+  reviewedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  project          Project   @relation(fields: [projectId], references: [id])
+  section          ProjectSection? @relation(fields: [sectionId], references: [id])
+  proposedBy       User      @relation("ProposedBy", fields: [proposedById], references: [id])
+  reviewedBy       User?     @relation("ReviewedBy", fields: [reviewedById], references: [id])
+}
+
+model Comment {
+  id          String    @id @default(uuid())
+  projectId   String
+  userId      String
+  sectionType String?
+  blockRef    String?
+  body        String
+  parentId    String?
+  isResolved  Boolean   @default(false)
+  resolvedBy  String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id])
+  parent      Comment?  @relation("CommentReplies", fields: [parentId], references: [id])
+  replies     Comment[] @relation("CommentReplies")
+}
+
+model Tag {
+  id           String   @id @default(uuid())
+  name         String   @unique
+  slug         String   @unique
+  category     String?
+  description  String?
+  projectCount Int      @default(0)
+  createdAt    DateTime @default(now())
+}
+
+model Upvote {
+  userId    String
+  projectId String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  @@id([userId, projectId])
+}
+
+model Bookmark {
+  userId    String
+  projectId String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  @@id([userId, projectId])
+}
+
+model Fork {
+  id                String   @id @default(uuid())
+  originalProjectId String
+  forkedProjectId   String
+  userId            String
+  createdAt         DateTime @default(now())
+  originalProject   Project  @relation("OriginalProject", fields: [originalProjectId], references: [id])
+  forkedProject     Project  @relation("ForkedProject", fields: [forkedProjectId], references: [id])
+  user              User     @relation(fields: [userId], references: [id])
+}
+
+model LearningPath {
+  id         String   @id @default(uuid())
+  title      String
+  description String?
+  steps      Json
+  createdBy  String?
+  isOfficial Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  progress   LearningProgress[]
+}
+
+model LearningProgress {
+  userId         String
+  pathId         String
+  completedSteps Json     @default("[]")
+  lastStepAt     DateTime?
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  path           LearningPath @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  @@id([userId, pathId])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  type      String
+  title     String?
+  body      String?
+  data      Json     @default("{}")
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ActivityLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  projectId String?
+  action    String
+  metadata  Json     @default("{}")
+  ipAddress String?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id])
+  project   Project? @relation(fields: [projectId], references: [id])
+
+  @@index([userId])
+}
+
+model AdminAuditLog {
+  id          String   @id @default(uuid())
+  adminId     String
+  action      String
+  targetType  String?
+  targetId    String?
+  beforeState Json?
+  afterState  Json?
+  reason      String?
+  createdAt   DateTime @default(now())
+}
+
+model RoadmapCategory {
+  id          String         @id @default(uuid())
+  title       String
+  slug        String         @unique
+  description String?
+  icon        String?
+  color       String?        @default("#ffffff")
+  order       Int            @default(0)
+  isPublished Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  nodes       RoadmapNode[]
+}
+
+model RoadmapNode {
+  id           String          @id @default(uuid())
+  categoryId   String
+  title        String
+  slug         String          @unique
+  description  String?
+  type         String          @default("topic")
+  difficulty   String          @default("beginner")
+  order        Int             @default(0)
+  positionX    Float           @default(0)
+  positionY    Float           @default(0)
+  prerequisites String[]
+  isPublished  Boolean         @default(true)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  category     RoadmapCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  edges        RoadmapEdge[]   @relation("EdgeFrom")
+  edgesTo      RoadmapEdge[]   @relation("EdgeTo")
+  learningTopics LearningTopic[]
+  userProgress UserRoadmapProgress[]
+}
+
+model RoadmapEdge {
+  id       String      @id @default(uuid())
+  fromId   String
+  toId     String
+  type     String      @default("required")
+  from     RoadmapNode @relation("EdgeFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  to       RoadmapNode @relation("EdgeTo", fields: [toId], references: [id], onDelete: Cascade)
+  @@unique([fromId, toId])
+}
+
+model UserRoadmapProgress {
+  id         String      @id @default(uuid())
+  userId     String
+  nodeId     String
+  status     String      @default("not_started")
+  startedAt  DateTime?
+  completedAt DateTime?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  node       RoadmapNode @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  @@unique([userId, nodeId])
+}
+
+model LearningTopic {
+  id          String              @id @default(uuid())
+  nodeId      String
+  title       String
+  slug        String              @unique
+  description String?
+  difficulty  String              @default("beginner")
+  estimatedMinutes Int            @default(30)
+  order       Int                 @default(0)
+  isPublished Boolean             @default(true)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  node        RoadmapNode         @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  sections    LearningSection[]
+  userProgress UserLearningProgress[]
+}
+
+model LearningSection {
+  id        String        @id @default(uuid())
+  topicId   String
+  type      String
+  content   Json          @default("{}")
+  isLocked  Boolean       @default(false)
+  version   Int           @default(1)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  topic     LearningTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  versions  LearningSectionVersion[]
+  @@unique([topicId, type])
+}
+
+model LearningSectionVersion {
+  id            String          @id @default(uuid())
+  sectionId     String
+  versionNumber Int
+  content       Json
+  message       String?
+  createdBy     String?
+  createdAt     DateTime        @default(now())
+  section       LearningSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+}
+
+model UserLearningProgress {
+  id          String        @id @default(uuid())
+  userId      String
+  topicId     String
+  status      String        @default("not_started")
+  completedSections String[]
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic       LearningTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  @@unique([userId, topicId])
+}
+
+model ContentPermission {
+  id           String   @id @default(uuid())
+  userId       String
+  grantedBy    String
+  scope        String
+  isActive     Boolean  @default(true)
+  grantedAt    DateTime @default(now())
+  revokedAt    DateTime?
+  user         User     @relation("UserPermissions", fields: [userId], references: [id], onDelete: Cascade)
+  grantor      User     @relation("GrantedBy", fields: [grantedBy], references: [id])
+}
