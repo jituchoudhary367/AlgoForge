@@ -17,29 +17,26 @@ export const authenticateJWT = async (req: Request, res: Response, next: NextFun
 
   const token = authHeader.split(' ')[1];
   try {
+    console.log('TOKEN:', token.substring(0, 30));
+
     const decoded = verifyToken<JwtPayload>(token);
-    
+
+    console.log('DECODED:', decoded);
+
     const user = await prisma.user.findUnique({
       where: { id: decoded.sub }
     });
 
+    console.log('USER FOUND:', user?.id);
+
     if (user) {
-      if (user.isBanned) {
-        return res.status(403).json({
-          success: false,
-          error: {
-             code: 'FORBIDDEN',
-             message: `User is banned. Reason: ${user.banReason}`,
-             requestId: req.headers['x-request-id']
-          }
-        });
-      }
       req.user = user;
     }
+
     next();
   } catch (error) {
-    // Invalid token, just proceed without user
-    return next();
+    console.error('VERIFY ERROR:', error);
+    next();
   }
 };
 
