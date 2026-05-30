@@ -5,6 +5,8 @@ import app from './app';
 import { logger } from './config/logger';
 import { setupSocket } from './config/socket';
 import { setupWorkers } from './config/bullmq';
+import { connectDatabase } from './config/db';
+import { connectRedis } from './config/redis';
 import './config/passport';
 
 const PORT = process.env.PORT || 5000;
@@ -18,9 +20,25 @@ const io = new Server(server, {
   }
 });
 
-setupSocket(io);
-setupWorkers(io);
+const bootstrap = async () => {
+  try {
+    await connectDatabase();
+  } catch (error) {
+    logger.error('Database connection failed during startup', error);
+    process.exit(1);
+  }
 
-server.listen(PORT, () => {
-  logger.info(`Server running on port ${PORT}`);
-});
+  try {
+    await connectRedis();
+    setupSocket(io);
+    setupWorkers(io);
+  } catch (error) {
+    logger.warn('Redis connection unavailable; skipping realtime sockets and workers', error as Error);
+  }
+
+  server.listen(PORT, () => {
+    logger.info(`Server running on port ${PORT}`);
+  });
+};
+
+void bootstrap();
