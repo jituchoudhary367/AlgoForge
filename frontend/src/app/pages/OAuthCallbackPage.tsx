@@ -1,12 +1,25 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
-import { authApi } from '../../api/auth.api';
 import { useAuthStore } from '../../store/authStore';
+
+const decodeJwtPayload = (token: string): { onboardingComplete?: boolean } | null => {
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) return null;
+
+    const normalized = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
+
+    return JSON.parse(atob(padded));
+  } catch {
+    return null;
+  }
+};
 
 export function OAuthCallbackPage() {
   const navigate = useNavigate();
-  const { setTokens, setUser } = useAuthStore();
+  const { setTokens } = useAuthStore();
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -22,17 +35,10 @@ export function OAuthCallbackPage() {
     if (refreshToken) localStorage.setItem('refreshToken', refreshToken);
     setTokens(accessToken, refreshToken || '');
 
-    authApi.getMe()
-      .then(res => {
-        const user = res.data.data ?? res.data;
-        setUser(user);
-        if (!user.onboardingComplete) {
-          navigate('/onboarding');
-        } else {
-          navigate('/dashboard');
-        }
-      })
-      .catch(() => navigate('/login'));
+    const payload = decodeJwtPayload(accessToken);
+    const nextPath = payload?.onboardingComplete ? '/dashboard' : '/onboarding';
+
+    window.location.replace(nextPath);
   }, []);
 
   return (
