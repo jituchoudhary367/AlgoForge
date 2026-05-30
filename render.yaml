@@ -3,7 +3,7 @@ services:
     name: algoforge-backend
     env: node
     rootDir: backend
-    plan: starter
+    plan: free
     buildCommand: npm install && npm run db:generate && npm run build
     startCommand: npm run start
     autoDeploy: true
