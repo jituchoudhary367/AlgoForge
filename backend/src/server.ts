@@ -25,7 +25,7 @@ const bootstrap = async () => {
     await connectDatabase();
   } catch (error) {
     logger.error('Database connection failed during startup', error);
-    process.exit(1);
+    logger.warn('Starting without a verified database connection; request handlers will fail until the database is reachable');
   }
 
   try {
